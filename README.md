@@ -1,73 +1,54 @@
 # Minecraft Bedrock Server Updater for Linux
 
-This is a modified version of [Bedrock-Server-Updater](https://github.com/Bachperson/Bedrock-Server-Updater), which is designed to automate the process of updating Minecraft Bedrock Servers (BDS) on the **Linux** platform. I rewrite the whole code in Python, optimize the logic, and add some new features to make it easier to use.
+[简体中文](README_CN.md)
 
-## Basic Usage
+Update an existing Minecraft Bedrock Dedicated Server on Linux with a Python script that backs up the server and keeps its worlds and settings.
 
-Just run the `auto_update.py` script and pass the directory to the server for update:
+Run the updater once per server directory. It estimates the installed version from the newest vanilla behavior pack. When it detects a newer release, it downloads the Linux server from Minecraft, archives the existing installation, then applies the update. You control when the server stops and starts.
 
-```shell
-python auto_update.py <PATH_TO_SERVER>
+## Quick Start
+
+Use Python 3.8 or later. Clone the updater separately from your server and install its dependency.
+
+```sh
+git clone https://github.com/SanJerry007/Bedrock-Server-Updater-Linux.git
+cd Bedrock-Server-Updater-Linux
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install requests
 ```
 
-To output the log to a file, just add a `tee` command:
+Stop the server. Replace `/srv/bedrock` with its absolute directory, without a trailing slash. Give the updater its own download directory because cleanup deletes files there.
 
-```shell
-python auto_update.py <PATH_TO_SERVER> | tee <LOG_FILE>
+```sh
+python auto_update.py --server_dir /srv/bedrock \
+  --download_dir "$HOME/.cache/bedrock-updater"
 ```
 
-The script will automatically check if there exists a new version for your server. If exists, it will:
+The default is an in-place update. Worlds, `allowlist.json`, and `permissions.json` stay in place. In `server.properties`, existing keys keep their values, new keys get the release defaults, and retired keys are dropped. Check the output, restore the executable bit with `chmod +x /srv/bedrock/bedrock_server`, then restart the server.
 
-1. Download and extract the latest server to `~/.cache/`.
-2. Create a `zip` backup of your server at `<PATH_TO_SERVER>/../server_backups/`.
-3. Update your server while preserving the worlds and configs (`worlds`, `allowlist.json`, `permissions.json`, `server.properties`).
-4. Remove the downloaded server cache to free the disk.
+## Backup and Directory Options
 
-After that, you can launch your updated server as usual, or restore it from the backup if there's anything wrong.
+| Option | Behavior |
+| --- | --- |
+| `--backup_dir` | Writes a timestamped ZIP to a sibling directory named `server_backups` by default. Use a dedicated backup directory outside the server tree. |
+| `--backup_type 7z` | Creates a 7z archive instead. Install the optional dependency with `python -m pip install py7zr`. |
+| `--keep_backup_num 5` | Keeps the five newest backups. The default (`-1`) keeps all backups. |
+| `--keep_cache_num 1` | Keeps the latest downloaded archive. The default (`0`) removes all regular files in the download directory after an update. |
+| `--target_dir` | **Moves the installation.** Use a new directory outside the original tree. The updater copies worlds and access files, merges properties, then deletes the original directory. Recover other custom files from the backup. |
 
-## Full Usage
+## Compare Bedrock Server Updaters
 
-The `auto_update.py` script can take multiple arguments for more fine-grained update control:
+| Tool | When to Choose It | Backup and Restart |
+| --- | --- | --- |
+| [Bedrock Server Updater for Linux](auto_update.py) | You already have a Linux server directory and want a standalone Python command. | Archives the installation before updating. You restart the server. |
+| [Bachperson’s Bedrock Server Updater](https://github.com/Bachperson/Bedrock-Server-Updater) | You manage multiple Windows server directories with PowerShell. This project began as a Python rewrite of that script. | Backs up configuration files and restarts the configured servers. |
+| [LinuxGSM](https://linuxgsm.com/servers/mcbserver/) | You want one Linux tool to install, start, monitor, and update Bedrock. | Provides a separate whole-server backup command. An update restarts a running server. [Update documentation](https://docs.linuxgsm.com/commands/update) |
 
-| Argument            | Default   | Description                                                     | Note                                              |
-|---------------------|-----------|-----------------------------------------------------------------|---------------------------------------------------|
-| `--server_dir`      |           | The directory to the server for update.                         |                                                   |
-| `--download_dir`    | ~/.cache/ | The directory to download the latest server.                    |                                                   |
-| `--target_dir`      | None      | The new directory for the updated server.                       | "None" denotes overwriting the original server.   |
-| `--backup_dir`      | None      | The directory to store the backup files of the original server. | "None" will create a new "server_backups" folder. |
-| `--backup_type`     | zip       | Type of the server backup file. (`zip` or `7z`)                 | Run `pip install py7zr` first to use `7z`.        |
-| `--keep_cache_num`  | 0         | Number of downloaded server caches to keep                      | -1 denotes infinite, 0 denotes not keeping.       |
-| `--keep_backup_num` | -1        | Number of previous server backups to keep.                      | -1 denotes infinite, 0 denotes not keeping.       |
+## Verified Run
 
-An example of the full usage is like:
-
-```shell
-python auto_update.py \
---server_dir <PATH_TO_SERVER> \
---download_dir <PATH_TO_DOWNLOAD_SERVER> \
---target_dir <PATH_TO_UPDATED_SERVER> \
---backup_dir <PATH_TO_STORE_BACKUPS> \
---backup_type "7z" \
---keep_cache_num 5 \
---keep_backup_num 5
-```
-
-This will lead to the following operations:
-
-1. Download and extract the latest server to `<PATH_TO_DOWNLOAD_SERVER>`.
-2. Create a `7z` backup of your server at `<PATH_TO_STORE_BACKUPS>`.
-3. Create an updated server at `<PATH_TO_UPDATED_SERVER>`, and copy the worlds and configs (`worlds`, `allowlist.json`, `permissions.json`, `server.properties`) from the original server.
-4. Remove the original server at `<PATH_TO_SERVER>`.
-5. Keep the latest 5 downloaded server caches and old server backups on the disk.
-
-## Supported Features
-
-- **Linux Platform**: Scripts written in Python, designed for Linux, and easily transferable to other platforms like Windows.
-- **Automatic Update**: Download the latest Minecraft Bedrock Server (BDS) from the official Minecraft website, and apply update if available.
-- **Configuration Transfer**: Preserve the server configuration files (`worlds`, `allowlist.json`, `permissions.json`, `server.properties`) during update.
-- **Server Backup**: Create a backup file of your original server for recovery.
-- **Dynamic Quota Management**: Keep track of download caches and server backups to prevent exceeding the disk quota.
+On Ubuntu 24.04 under WSL, one in-place update downloaded Bedrock 1.26.66.1 into a synthetic installation. Its pre-update ZIP contained all four sample files byte for byte. After the update, the world file and both access lists still matched, and the merged properties kept the configured server name. The run checked files only.
 
 ## License
 
-This project is licensed under the MIT License.
+[MIT](LICENSE).
